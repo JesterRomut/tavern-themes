@@ -73,11 +73,20 @@ jobs:
             if (!fs.existsSync(updatePath)) process.exit(0);
 
             const content = fs.readFileSync(updatePath, "utf8").replace(/\r\n/g, "\n");
+            const lines = content.split("\n");
             const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-            const regex = new RegExp(`^##\\s+v?${escaped}\\s*$\\n([\\s\\S]*?)(?=^##\\s+|$)`, "m");
-            const match = content.match(regex);
-            if (match && match[1].trim()) {
-              fs.writeFileSync("release-notes.md", match[1].trim() + "\n", "utf8");
+            const startRegex = new RegExp(`^##\\s+v?${escaped}\\s*$`);
+            const startIdx = lines.findIndex((line) => startRegex.test(line));
+            if (startIdx === -1) process.exit(0);
+
+            const bodyLines = [];
+            for (let i = startIdx + 1; i < lines.length; i++) {
+              if (/^##\s+/.test(lines[i])) break;
+              bodyLines.push(lines[i]);
+            }
+            const body = bodyLines.join("\n").trim();
+            if (body) {
+              fs.writeFileSync("release-notes.md", body + "\n", "utf8");
             }
           ' "${{ steps.parse.outputs.theme_name }}" "${{ steps.parse.outputs.version }}"
 
