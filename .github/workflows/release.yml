@@ -1,0 +1,106 @@
+name: Release Theme
+
+on:
+  push:
+    tags:
+      - '*@*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Parse tag and validate theme metadata
+        id: parse
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          THEME_NAME="${TAG%@*}"
+          VERSION="${TAG##*@}"
+
+          if [ -z "$THEME_NAME" ] || [ -z "$VERSION" ] || [ "$THEME_NAME" = "$TAG" ]; then
+            echo "::error::Tag 格式无效: $TAG (期望格式: <ThemeName>@<version>)"
+            exit 1
+          fi
+
+          META_PATH="themes/${THEME_NAME}/meta.json"
+          if [ ! -f "$META_PATH" ]; then
+            echo "::error::未找到主题元数据文件: $META_PATH"
+            exit 1
+          fi
+
+          META_VERSION=$(node -e "const m = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')); console.log(m.version || '');" "$META_PATH")
+          if [ "$META_VERSION" != "$VERSION" ]; then
+            echo "::error::Tag 版本 ($VERSION) 与 ${META_PATH} 中的版本 ($META_VERSION) 不一致"
+            exit 1
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "theme_name=${THEME_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build theme
+        run: pnpm build "themes/${{ steps.parse.outputs.theme_name }}"
+
+      - name: Extract release notes from UPDATE.md
+        id: notes
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const themeName = process.argv[1];
+            const version = process.argv[2];
+            const updatePath = `themes/${themeName}/UPDATE.md`;
+            if (!fs.existsSync(updatePath)) process.exit(0);
+
+            const content = fs.readFileSync(updatePath, "utf8").replace(/\r\n/g, "\n");
+            const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const regex = new RegExp(`^##\\s+v?${escaped}\\s*$\\n([\\s\\S]*?)(?=^##\\s+|$)`, "m");
+            const match = content.match(regex);
+            if (match && match[1].trim()) {
+              fs.writeFileSync("release-notes.md", match[1].trim() + "\n", "utf8");
+            }
+          ' "${{ steps.parse.outputs.theme_name }}" "${{ steps.parse.outputs.version }}"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.parse.outputs.tag }}"
+          THEME_NAME="${{ steps.parse.outputs.theme_name }}"
+          VERSION="${{ steps.parse.outputs.version }}"
+          ZIP_FILE="dist/${THEME_NAME}/${THEME_NAME}_${VERSION}.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "::error::未找到构建产物: $ZIP_FILE"
+            exit 1
+          fi
+
+          if [ -s "release-notes.md" ]; then
+            gh release create "$TAG" "$ZIP_FILE" \
+              --title "${THEME_NAME} v${VERSION}" \
+              --notes-file "release-notes.md"
+          else
+            gh release create "$TAG" "$ZIP_FILE" \
+              --title "${THEME_NAME} v${VERSION}" \
+              --generate-notes
+          fi
