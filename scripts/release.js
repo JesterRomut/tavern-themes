@@ -29,10 +29,11 @@ function printUsage() {
 }
 
 function runGit(args, options = {}) {
-  return execFileSync("git", args, {
+  const result = execFileSync("git", args, {
     encoding: "utf-8",
     stdio: options.stdio || "pipe",
-  }).trim();
+  });
+  return typeof result === "string" ? result.trim() : "";
 }
 
 function bumpSemver(current, type) {
