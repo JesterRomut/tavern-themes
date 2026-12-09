@@ -362,6 +362,15 @@ textarea,
   @extend %newmorph-inset-sm;
 } //做掉深色背景
 
+.select2-container.luker-action-select2 {
+  .select2-selection--multiple,
+  .select2-selection--single {
+    @extend %bg-none;
+    @extend %newmorph-inset-md;
+    @extend %rounded-md;
+  }
+}
+
 .gallery-sort-select {
   @extend %bg-none-important;
 }
@@ -1412,34 +1421,50 @@ body.charListGrid #charListGridToggle,
   }
 }
 
+.toast-container,
+#toast-container {
+  & > .toast-info,
+  .toast-info {
+    &:not(.luker-toast) {
+      @extend %bg-circle-info;
+    }
+    border-left-color: #83a598 !important;
+  }
+
+  & > .toast-success,
+  .toast-success {
+    &:not(.luker-toast) {
+      @extend %bg-circle-check;
+    }
+    border-left-color: #b8bb26 !important;
+  }
+  & > .toast-error,
+  .toast-error {
+    &:not(.luker-toast) {
+      @extend %bg-circle-xmark;
+    }
+    border-left-color: #fb4934 !important;
+  }
+
+  & > .toast-warning,
+  .toast-warning {
+    &:not(.luker-toast) {
+      @extend %bg-circle-exclamation;
+    }
+    border-left-color: #e3a820 !important;
+  }
+}
+
 .toast-close-button {
   color: var(--SmartThemeBodyColor) !important;
   text-shadow: none !important;
 }
-.toast-success,
-.toast-container .toast-success,
-#toast-container > .toast-success {
-  border-left-color: #b8bb26 !important;
-  @extend %bg-circle-check;
-}
-.toast-error,
-.toast-container .toast-error,
-#toast-container > .toast-error {
-  border-left-color: #fb4934 !important;
-  @extend %bg-circle-xmark;
-}
-.toast-warning,
-.toast-container .toast-warning,
-#toast-container > .toast-warning {
-  @extend %bg-circle-exclamation;
-  border-left-color: #e3a820 !important;
-}
-.toast-info,
-.toast-container .toast-info,
-#toast-container > .toast-info {
-  @extend %bg-circle-info;
-  border-left-color: #83a598 !important;
-}
+// .toast-info,
+// .toast-container .toast-info,
+// #toast-container > .toast-info {
+//   @extend %bg-circle-info;
+//   border-left-color: #83a598 !important;
+// }
 .toast-success .toast-title {
   color: #b8bb26 !important;
 }
